@@ -236,12 +236,41 @@ async function loadConditions(location) {
     let data;
     if (primaryResponse.ok) {
       data = await primaryResponse.json();
-      // If primary data is sparse on humidity/AQI, merge with fallback
-      if (!data.weather?.relative_humidity_2m) {
+      // Always try Open-Meteo fallback for humidity/AQI reliability
+      // Open-Meteo provides consistent hourly data across all locations
+      if (!data.weather?.relative_humidity_2m || data.weather.relative_humidity_2m === null) {
         const fallResponse = await fetch(fallbackUrl);
         if (fallResponse.ok) {
           const fallData = await fallResponse.json();
-          data = { ...data, weather: { ...(data.weather || {}), ...fallData.hourly || {} } };
+          // Extract latest hourly values from Open-Meteo arrays
+          const fallWeather = {};
+          const hourly = fallData.hourly || {};
+          if (hourly.relative_humidity_2m && hourly.relative_humidity_2m.length > 0) {
+            fallWeather.relative_humidity_2m = hourly.relative_humidity_2m[hourly.relative_humidity_2m.length - 1];
+          }
+          if (hourly.relative_humidity && hourly.relative_humidity.length > 0) {
+            fallWeather.relative_humidity = hourly.relative_humidity[hourly.relative_humidity.length - 1];
+          }
+          if (hourly.pm2_5 && hourly.pm2_5.length > 0) {
+            fallWeather.pm2_5 = hourly.pm2_5[hourly.pm2_5.length - 1];
+          }
+          if (hourly.pm10 && hourly.pm10.length > 0) {
+            fallWeather.pm10 = hourly.pm10[hourly.pm10.length - 1];
+          }
+          if (hourly.aqi && hourly.aqi.length > 0) {
+            fallWeather.aqi = hourly.aqi[hourly.aqi.length - 1];
+          }
+          // Merge fallback data with primary, giving priority to non-null fallback values
+          data = {
+            ...data,
+            weather: {
+              ...(data.weather || {}),
+              ...fallWeather,
+              // Use fallback humidity if primary was null/missing
+              relative_humidity_2m: fallWeather.relative_humidity_2m ?? data.weather?.relative_humidity_2m,
+              relative_humidity: fallWeather.relative_humidity ?? data.weather?.relative_humidity,
+            }
+          };
         }
       }
     } else {
