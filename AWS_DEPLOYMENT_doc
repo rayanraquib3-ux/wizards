@@ -1,0 +1,185 @@
+# WinterShield AI – AWS Deployment Documentation
+
+## 1. Overview
+
+WinterShield AI is an intelligent winter risk and safety assistant that provides environmental information using weather and air-quality data.
+
+The backend is deployed on Amazon Web Services (AWS), using AWS Lambda for serverless execution and Amazon API Gateway to expose the backend through an HTTP API.
+
+This deployment enables the frontend dashboard to retrieve live environmental information using geographical coordinates.
+
+## 2. AWS Architecture
+
+The following AWS services are used:
+
+| AWS Service | Purpose |
+|---|---|
+| AWS Lambda | Executes the Python backend |
+| Amazon API Gateway | Exposes the backend through HTTP endpoints |
+| AWS IAM | Manages Lambda execution permissions |
+| Amazon CloudWatch | Captures Lambda execution logs |
+
+**Deployment Region:** Asia Pacific (Mumbai) – `ap-south-1`
+
+### Request Flow
+
+1. The frontend sends an HTTP GET request to API Gateway.
+2. API Gateway forwards the request to the Lambda function.
+3. Lambda executes the backend weather and air-quality logic.
+4. Environmental data is processed by the risk engine.
+5. The API returns a JSON response to the frontend.
+
+## 3. AWS Lambda Configuration
+
+**Function Name:** `wintershield-api`
+
+| Configuration | Value |
+|---|---|
+| Runtime | Python 3.12 |
+| Architecture | x86_64 |
+| Handler | `lambda_function.lambda_handler` |
+| Memory | 256 MB |
+| Timeout | 30 seconds |
+| Ephemeral Storage | 512 MB |
+| Execution Role | `WinterShieldLambdaExecutionRole` |
+
+The backend Python modules were packaged and uploaded to AWS Lambda.
+
+The deployed package contains:
+
+- `lambda_function.py`
+- `weather_api.py`
+- `air_quality.py`
+- `risk_engine.py`
+
+The Lambda function was tested successfully using a sample event containing geographical coordinates for Bengaluru.
+
+**Lambda Test Result:** Successful (HTTP 200 response).
+
+## 4. IAM Configuration
+
+An IAM execution role named `WinterShieldLambdaExecutionRole` was created for the Lambda function.
+
+**Attached Policy:**
+- `AWSLambdaBasicExecutionRole`
+
+This policy provides the necessary permissions for Lambda to publish execution logs to Amazon CloudWatch.
+
+The function uses this role to execute with the required permissions.
+
+## 5. Amazon API Gateway Configuration
+
+An HTTP API was created to expose the Lambda backend.
+
+| Configuration | Value |
+|---|---|
+| API Name | `WinterShield-HTTP-API` |
+| API Type | HTTP API |
+| API ID | `slt05v9745` |
+| Region | `ap-south-1` |
+| Integration | `wintershield-api` |
+| Integration Version | 2.0 |
+| Route | `GET /api/conditions` |
+| Stage | `$default` |
+| Auto-deployment | Enabled |
+
+### Live API Base URL
+
+`https://slt05v9745.execute-api.ap-south-1.amazonaws.com`
+
+### API Endpoint
+
+`GET /api/conditions`
+
+### Example Request
+
+```http
+GET https://slt05v9745.execute-api.ap-south-1.amazonaws.com/api/conditions?latitude=12.97&longitude=77.59&location=Bengaluru
+```
+
+### Query Parameters
+
+| Parameter | Description | Example |
+|---|---|---|
+| latitude | Geographic latitude | 12.97 |
+| longitude | Geographic longitude | 77.59 |
+| location | Location name | Bengaluru |
+
+## 6. Cross-Origin Resource Sharing (CORS)
+
+CORS was configured in API Gateway to allow the frontend application to communicate with the backend API.
+
+| Setting | Configuration |
+|---|---|
+| Allowed Origins | `*` |
+| Allowed Methods | GET, OPTIONS |
+| Allowed Headers | Content-Type, Authorization |
+| Exposed Headers | None |
+| Max Age | 300 seconds |
+| Allow Credentials | No |
+
+The wildcard origin is used for initial development and testing. It should be restricted to the actual frontend domain before production deployment.
+
+## 7. API Testing and Validation
+
+The deployed API was tested through a real HTTP request using Bengaluru coordinates.
+
+**Test Parameters:**
+
+- Location: Bengaluru
+- Latitude: 12.97
+- Longitude: 77.59
+
+**Verified Response:**
+
+| Parameter | Test Result |
+|---|---:|
+| Temperature | 19.8 °C |
+| Wind Speed | 10.1 km/h |
+| Visibility | 14,220 m |
+| PM2.5 | 44.9 µg/m³ |
+| PM10 | 48.0 µg/m³ |
+| Environmental Risk | Moderate |
+
+**API Response Status:** HTTP 200 OK
+
+Both weather and air-quality data providers returned successfully.
+
+The risk engine identified elevated PM2.5 concentration and returned a moderate environmental risk level.
+
+Note: PM2.5 and PM10 values represent raw concentrations in µg/m³. They are not presented as the CPCB India AQI index.
+
+## 8. Frontend Integration
+
+The deployed API is available for integration with the WinterShield AI frontend dashboard.
+
+The frontend can send GET requests using the following endpoint:
+
+`https://slt05v9745.execute-api.ap-south-1.amazonaws.com/api/conditions`
+
+The request should include latitude, longitude and location as query parameters.
+
+The returned JSON contains:
+
+- Location information
+- Weather conditions
+- Air-quality measurements
+- Environmental risk level
+- Risk explanations
+- Data availability and timestamps
+
+## 9. Security and Deployment Considerations
+
+- AWS credentials and secret access keys must never be committed to GitHub.
+- Lambda execution permissions are managed through IAM.
+- API Gateway CORS settings should be restricted to trusted frontend domains before production.
+- CloudWatch can be used to monitor Lambda execution and troubleshoot errors.
+- AWS Billing and Credits should be monitored to avoid unexpected costs.
+
+## 10. Deployment Status
+
+The AWS Lambda function and API Gateway HTTP API have been successfully configured and deployed.
+
+The live API endpoint was tested successfully and returned weather, air-quality and environmental risk information for Bengaluru.
+
+**Deployment Status: Successfully Deployed and API Verified.**
